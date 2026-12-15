@@ -1,0 +1,106 @@
+{
+  "name": "Il mio Portafoglio",
+  "currency": "EUR",
+  "assets": [
+    {
+      "id": 1,
+      "name": "Conto Deposito BBVA",
+      "type": "cash",
+      "broker": "BBVA",
+      "apy": 3.0
+    },
+    {
+      "id": 2,
+      "name": "Vanguard FTSE All-World (VWCE)",
+      "type": "etf",
+      "broker": "Directa",
+      "ticker": "VWCE",
+      "isin": "IE00BK5BQT80",
+      "ter": 0.22,
+      "region": "Global"
+    },
+    {
+      "id": 3,
+      "name": "Apple Inc.",
+      "type": "stock",
+      "broker": "Fineco",
+      "ticker": "AAPL",
+      "currency": "USD",
+      "dividendYield": 0.5,
+      "sector": "Technology",
+      "region": "USA"
+    },
+    {
+      "id": 4,
+      "name": "BTP Valore Ott 2028",
+      "type": "bond",
+      "broker": "Fineco",
+      "isin": "IT0005565400",
+      "couponRate": 4.1,
+      "maturityDate": "2028-10-10",
+      "region": "Europe"
+    },
+    {
+      "id": 5,
+      "name": "Bitcoin",
+      "type": "crypto",
+      "broker": "Kraken",
+      "ticker": "BTC"
+    }
+  ],
+  "snapshots": [
+    {
+      "date": "2025-12-15",
+      "assets": [
+        { "id": 1, "total": 9000 },
+        { "id": 2, "qty": 160, "buyPrice": 102.0, "price": 110.5 },
+        { "id": 3, "qty": 10, "buyPrice": 170.0, "price": 195.0 },
+        { "id": 4, "invested": 10000, "total": 9950 },
+        { "id": 5, "qty": 0.1, "buyPrice": 38000, "price": 62000 }
+      ]
+    },
+    {
+      "date": "2026-06-15",
+      "assets": [
+        { "id": 1, "total": 10500 },
+        { "id": 2, "qty": 205, "buyPrice": 105.2, "price": 118.4 },
+        { "id": 3, "qty": 12, "buyPrice": 174.5, "price": 212.0 },
+        { "id": 4, "invested": 10000, "total": 10120 },
+        { "id": 5, "qty": 0.125, "buyPrice": 40500, "price": 71000 }
+      ]
+    },
+    {
+      "date": "2026-12-15",
+      "assets": [
+        { "id": 1, "total": 12000 },
+        { "id": 2, "qty": 250, "buyPrice": 108.5, "price": 126.4 },
+        { "id": 3, "qty": 15, "buyPrice": 180.0, "price": 225.0 },
+        { "id": 4, "invested": 10000, "total": 10250 },
+        { "id": 5, "qty": 0.15, "buyPrice": 42000, "price": 85000 }
+      ]
+    }
+  ],
+  "recurring": [
+    { "assetId": 2, "amount": 500, "frequency": "monthly" },
+    { "assetId": 5, "amount": 100, "frequency": "monthly" },
+    { "assetId": 1, "amount": 200, "frequency": "monthly" }
+  ],
+  "targetAllocation": {
+    "cash": 15,
+    "etf": 55,
+    "stock": 10,
+    "bond": 15,
+    "crypto": 5
+  },
+  "projections": {
+    "horizonYears": 15,
+    "inflationRate": 2.0,
+    "expectedAnnualReturn": {
+      "cash": 2.0,
+      "bond": 3.5,
+      "etf": 7.0,
+      "stock": 8.0,
+      "crypto": 12.0
+    }
+  }
+}
