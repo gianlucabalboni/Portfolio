@@ -14,9 +14,15 @@ import {
 } from 'lucide-react';
 import { LanguageSwitcher, useI18n } from '../lib/i18n';
 import { ThemeSwitcher } from '../lib/theme';
+import {
+  extractDropFileAndHandle,
+  isFileSystemAccessSupported,
+  openJsonWithPicker,
+  type FileSystemFileHandleLike,
+} from '../lib/fileAccess';
 
 interface LandingViewProps {
-  onFileSelected: (file: File) => void;
+  onFileSelected: (file: File, handle?: FileSystemFileHandleLike | null) => void;
   onOpenPasteModal: () => void;
   onLoadDemo: () => void;
   onCreateEmpty: () => void;
@@ -35,11 +41,28 @@ export const LandingView: React.FC<LandingViewProps> = ({
   const [dragging, setDragging] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
-  const handleDrop = (e: React.DragEvent) => {
+  const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) onFileSelected(file);
+    const extracted = await extractDropFileAndHandle(e.dataTransfer);
+    if (extracted) {
+      onFileSelected(extracted.file, extracted.handle);
+    }
+  };
+
+  const handleBrowseClick = async () => {
+    if (isFileSystemAccessSupported()) {
+      try {
+        const picked = await openJsonWithPicker();
+        if (picked) {
+          onFileSelected(picked.file, picked.handle);
+        }
+        return;
+      } catch {
+        // Fallback to standard file input
+      }
+    }
+    inputRef.current?.click();
   };
 
   const copyPrompt = async () => {
@@ -79,7 +102,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
-          onClick={() => inputRef.current?.click()}
+          onClick={handleBrowseClick}
           className={`cursor-pointer rounded-2xl border-2 border-dashed p-10 text-center transition-all ${
             dragging
               ? 'border-emerald-500 bg-emerald-500/10 scale-[1.01]'

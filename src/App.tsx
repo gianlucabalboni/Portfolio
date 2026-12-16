@@ -13,6 +13,7 @@ import {
   ClipboardPaste,
   Pencil,
   Check,
+  Save,
 } from 'lucide-react';
 import { LandingView } from './components/LandingView';
 import { OverviewTab } from './components/OverviewTab';
@@ -22,6 +23,14 @@ import { SnapshotsTab } from './components/SnapshotsTab';
 import { AssetModal } from './components/AssetModal';
 import { PasteJsonModal } from './components/PasteJsonModal';
 import { fetchExchangeRates } from './lib/fx';
+import {
+  downloadJsonFallback,
+  isFileSystemAccessSupported,
+  openJsonWithPicker,
+  saveAsWithPicker,
+  writeToFileHandle,
+  type FileSystemFileHandleLike,
+} from './lib/fileAccess';
 import { LanguageSwitcher, useI18n } from './lib/i18n';
 import { ThemeSwitcher } from './lib/theme';
 import {
@@ -70,6 +79,8 @@ export default function App() {
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
+  const [fileHandle, setFileHandle] = useState<FileSystemFileHandleLike | null>(null);
+  const [justSaved, setJustSaved] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -113,7 +124,10 @@ export default function App() {
     };
   }, [fxKey]);
 
-  const handleJsonText = (text: string): string | null => {
+  const handleJsonText = (
+    text: string,
+    handle: FileSystemFileHandleLike | null = null
+  ): string | null => {
     try {
       const parsed = JSON.parse(text);
       const res = validatePortfolioJson(parsed);
@@ -121,6 +135,7 @@ export default function App() {
         return res.error;
       }
       setPortfolio(res.data);
+      setFileHandle(handle);
       setHasUnsavedChanges(false);
       setActiveTab('overview');
       setLoadError(null);
@@ -130,15 +145,30 @@ export default function App() {
     }
   };
 
-  const handleFile = async (file: File) => {
+  const handleFile = async (file: File, handle: FileSystemFileHandleLike | null = null) => {
     setLoadError(null);
     try {
       const text = await file.text();
-      const err = handleJsonText(text);
+      const err = handleJsonText(text, handle);
       if (err) setLoadError(err);
     } catch {
       setLoadError(t.errInvalidJson);
     }
+  };
+
+  const handleOpenFileClick = async () => {
+    if (isFileSystemAccessSupported()) {
+      try {
+        const picked = await openJsonWithPicker();
+        if (picked) {
+          await handleFile(picked.file, picked.handle);
+        }
+        return;
+      } catch {
+        // Fallback to hidden input
+      }
+    }
+    fileInputRef.current?.click();
   };
 
   const handleLoadDemo = async () => {
@@ -153,6 +183,7 @@ export default function App() {
         return;
       }
       setPortfolio(validated.data);
+      setFileHandle(null);
       setHasUnsavedChanges(false);
       setActiveTab('overview');
     } catch {
@@ -172,27 +203,76 @@ export default function App() {
       targetAllocation: { cash: 15, etf: 60, stock: 10, bond: 10, crypto: 5 },
       projections: { horizonYears: 15, inflationRate: 2.0 },
     });
+    setFileHandle(null);
     setHasUnsavedChanges(true);
     setActiveTab('assets');
     setAssetModalState({ open: true });
   };
 
-  const handleExportJson = () => {
-    if (!portfolio) return;
-    const clean = cleanPortfolioForExport(portfolio);
-    const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+  const getSuggestedFilename = (clean: PortfolioData) => {
     const slug = (clean.name || 'portfolio')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
-    a.href = url;
-    a.download = `${slug || 'portfolio'}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setHasUnsavedChanges(false);
+    return `${slug || 'portfolio'}.json`;
   };
+
+  const triggerSavedFeedback = () => {
+    setHasUnsavedChanges(false);
+    setJustSaved(true);
+    setTimeout(() => setJustSaved(false), 2000);
+  };
+
+  const handleSave = async (forceSaveAs = false) => {
+    if (!portfolio) return;
+    const clean = cleanPortfolioForExport(portfolio);
+    const content = JSON.stringify(clean, null, 2);
+    const suggestedName = fileHandle?.name || getSuggestedFilename(clean);
+
+    // 1. Overwrite existing file in-place if handle is linked
+    if (fileHandle && !forceSaveAs) {
+      try {
+        const ok = await writeToFileHandle(fileHandle, content);
+        if (ok) {
+          triggerSavedFeedback();
+          return;
+        }
+      } catch {
+        // Permission denied or handle stale -> fall through to Save As
+      }
+    }
+
+    // 2. Use File System Access Save Picker (remembers handle for future in-place overwrites!)
+    if (isFileSystemAccessSupported()) {
+      try {
+        const newHandle = await saveAsWithPicker(suggestedName, content);
+        if (newHandle) {
+          setFileHandle(newHandle);
+          triggerSavedFeedback();
+        }
+        return;
+      } catch {
+        // Fall through to standard download
+      }
+    }
+
+    // 3. Fallback for Firefox / Safari
+    downloadJsonFallback(suggestedName, content);
+    triggerSavedFeedback();
+  };
+
+  // Keyboard shortcut Ctrl+S / Cmd+S to save in-place
+  useEffect(() => {
+    if (!portfolio) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void handleSave(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   const updatePortfolio = (updater: (prev: PortfolioData) => PortfolioData) => {
     setPortfolio((prev) => (prev ? updater(prev) : prev));
@@ -471,7 +551,7 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => fileInputRef.current?.click()}
+              onClick={handleOpenFileClick}
               title={t.btnLoadTitle}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 text-xs font-medium cursor-pointer"
             >
@@ -480,12 +560,23 @@ export default function App() {
             </button>
 
             <button
-              onClick={handleExportJson}
+              onClick={() => void handleSave(false)}
+              title={
+                fileHandle
+                  ? t.btnSaveTitle.replace('{file}', fileHandle.name)
+                  : t.btnExport
+              }
               className="relative inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
-              {t.btnExport}
-              {hasUnsavedChanges && (
+              {justSaved ? (
+                <Check className="w-3.5 h-3.5" />
+              ) : fileHandle ? (
+                <Save className="w-3.5 h-3.5" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              {justSaved ? t.btnSaved : fileHandle ? t.btnSave : t.btnExport}
+              {hasUnsavedChanges && !justSaved && (
                 <span
                   title={t.unsavedTooltip}
                   className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-white dark:ring-slate-950"
@@ -493,10 +584,21 @@ export default function App() {
               )}
             </button>
 
+            {fileHandle && (
+              <button
+                onClick={() => void handleSave(true)}
+                title={t.btnSaveAsTitle}
+                className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+              </button>
+            )}
+
             <button
               onClick={() => {
                 if (!hasUnsavedChanges || confirm(t.confirmCloseUnsaved)) {
                   setPortfolio(null);
+                  setFileHandle(null);
                   setHasUnsavedChanges(false);
                 }
               }}
@@ -630,7 +732,7 @@ export default function App() {
               currency?: string;
               targetAllocation?: Partial<Record<AssetType, number>>;
             }) => updatePortfolio((prev) => ({ ...prev, ...patch }))}
-            onExportJson={handleExportJson}
+            onExportJson={() => void handleSave(false)}
           />
         )}
       </main>
