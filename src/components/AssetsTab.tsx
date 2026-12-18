@@ -76,15 +76,64 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        {/* Category pills */}
+      {/* Toolbar: Row 1 (Search, Broker & Primary Actions) + Row 2 (Category Pills) */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          {/* Left: Search & Broker filter */}
+          <div className="flex flex-wrap items-center gap-2 flex-1">
+            <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+              <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                className="w-full pl-8 pr-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <select
+              value={brokerFilter}
+              onChange={(e) => setBrokerFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
+            >
+              <option value="all">{t.allBrokers}</option>
+              {brokers.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Right: Action buttons */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={onRefreshPrices}
+              disabled={refreshingPrices}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-50 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-wait"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshingPrices ? 'animate-spin' : ''}`} />
+              {refreshingPrices ? t.refreshingPrices : t.btnRefreshPrices}
+            </button>
+
+            <button
+              onClick={onAddAsset}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              {t.btnAddAsset}
+            </button>
+          </div>
+        </div>
+
+        {/* Row 2: Category filter pills */}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={() => setTypeFilter('all')}
             className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
               typeFilter === 'all'
-                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950'
+                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950 shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'
             }`}
           >
@@ -110,50 +159,6 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
               </button>
             );
           })}
-        </div>
-
-        {/* Search, Broker & Add */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              className="pl-8 pr-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 w-48"
-            />
-          </div>
-
-          <select
-            value={brokerFilter}
-            onChange={(e) => setBrokerFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
-          >
-            <option value="all">{t.allBrokers}</option>
-            {brokers.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
-
-          <button
-            onClick={onRefreshPrices}
-            disabled={refreshingPrices}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-50 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-wait"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshingPrices ? 'animate-spin' : ''}`} />
-            {refreshingPrices ? t.refreshingPrices : t.btnRefreshPrices}
-          </button>
-
-          <button
-            onClick={onAddAsset}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            {t.btnAddAsset}
-          </button>
         </div>
       </div>
 

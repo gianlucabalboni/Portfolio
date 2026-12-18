@@ -19,6 +19,7 @@ import {
   computeProjections,
   convertToBase,
   formatCurrency,
+  formatPct,
   frequencyToMonthly,
 } from '../lib/calculations';
 import { useI18n } from '../lib/i18n';
@@ -147,6 +148,88 @@ export const ProjectionsTab: React.FC<ProjectionsTabProps> = ({
         [type]: Number.isFinite(val) ? val : 0,
       },
     });
+  };
+
+  const renderProjectionTooltip = ({
+    active,
+    payload,
+  }: {
+    active?: boolean;
+    payload?: ReadonlyArray<{ payload?: (typeof projectionPoints)[number] }>;
+  }) => {
+    const d = payload?.[0]?.payload;
+    if (!active || !d) return null;
+    const gainBase = d.base - d.contributed;
+    const gainPct = d.contributed > 0 ? (gainBase / d.contributed) * 100 : 0;
+    const mult = d.contributed > 0 ? d.base / d.contributed : 1;
+
+    return (
+      <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-3.5 text-xs min-w-[250px] space-y-2">
+        <div className="flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-1.5">
+          <span className="font-bold text-slate-900 dark:text-white font-mono">
+            {d.calendarYear}
+          </span>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            {t.tooltipYearOffset} +{d.year}
+          </span>
+        </div>
+        <div className="space-y-1 tabular-nums">
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+              <span className="w-2 h-2 rounded-full bg-sky-500" />
+              {t.legendOptimistic}
+            </span>
+            <span className="font-medium text-sky-600 dark:text-sky-400">
+              {fmt(d.optimistic)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-medium">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              {t.scenarioBaseNominal}
+            </span>
+            <span className="font-bold text-emerald-600 dark:text-emerald-400">
+              {fmt(d.base)} <span className="text-[11px] opacity-80">({mult.toFixed(2)}×)</span>
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
+              {t.legendBaseReal}
+            </span>
+            <span className="font-medium text-amber-600 dark:text-amber-400">
+              {fmt(d.baseReal)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+              <span className="w-2 h-2 rounded-full bg-rose-500" />
+              {t.legendPessimistic}
+            </span>
+            <span className="font-medium text-rose-600 dark:text-rose-400">
+              {fmt(d.pessimistic)}
+            </span>
+          </div>
+        </div>
+        <div className="border-t border-slate-200 dark:border-slate-800 pt-1.5 space-y-1 tabular-nums">
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+              <span className="w-2 h-2 rounded-full bg-slate-400" />
+              {t.scenarioContributed}
+            </span>
+            <span className="font-medium text-slate-700 dark:text-slate-300">
+              {fmt(d.contributed)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-slate-500 dark:text-slate-400">{t.tooltipCompoundBase}</span>
+            <span className="font-semibold text-amber-600 dark:text-amber-400">
+              +{fmt(gainBase)} ({formatPct(gainPct, true)})
+            </span>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   const cardClass =
@@ -504,28 +587,7 @@ export const ProjectionsTab: React.FC<ProjectionsTabProps> = ({
                 axisLine={false}
                 tickFormatter={(v) => fmt(v, baseCur, true)}
               />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: chart.tooltipBg,
-                  borderColor: chart.tooltipBorder,
-                  borderRadius: '12px',
-                  fontSize: '12px',
-                  color: chart.tooltipText,
-                  boxShadow: '0 10px 25px -5px rgba(0,0,0,0.2)',
-                }}
-                itemStyle={{ color: chart.tooltipText }}
-                labelStyle={{ color: chart.tooltipLabel, fontWeight: 600, marginBottom: '4px' }}
-                formatter={(value: number, name: string) => {
-                  const labels: Record<string, string> = {
-                    optimistic: t.scenarioOptimistic,
-                    base: t.scenarioBaseNominal,
-                    baseReal: t.scenarioBaseReal,
-                    pessimistic: t.scenarioPessimistic,
-                    contributed: t.scenarioContributed,
-                  };
-                  return [fmt(value), labels[name] ?? name];
-                }}
-              />
+              <Tooltip content={renderProjectionTooltip} />
               <Legend
                 wrapperStyle={{ fontSize: '12px', paddingTop: '12px', color: chart.axisStroke }}
                 formatter={(value) => {

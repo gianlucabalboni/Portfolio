@@ -76,17 +76,179 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const isPositive = pnlBase >= 0;
   const fmt = (v: number, compact = false) => formatCurrency(v, currency, compact, locale);
 
-  const tooltipStyles = {
-    contentStyle: {
-      backgroundColor: chart.tooltipBg,
-      borderColor: chart.tooltipBorder,
-      borderRadius: '12px',
-      fontSize: '12px',
-      color: chart.tooltipText,
-      boxShadow: '0 10px 25px -5px rgba(0,0,0,0.2)',
-    },
-    itemStyle: { color: chart.tooltipText },
-    labelStyle: { color: chart.tooltipLabel, fontWeight: 600, marginBottom: '4px' },
+  const historyWithDelta = history.map((point, idx) => {
+    const prev = idx > 0 ? history[idx - 1] : null;
+    const deltaBase = prev ? point.totalBase - prev.totalBase : null;
+    const deltaPct = prev && prev.totalBase > 0 ? (deltaBase! / prev.totalBase) * 100 : null;
+    return { ...point, deltaBase, deltaPct, ...point.byType };
+  });
+
+  const renderHistoryTotalTooltip = ({
+    active,
+    payload,
+  }: {
+    active?: boolean;
+    payload?: ReadonlyArray<{ payload?: (typeof historyWithDelta)[number] }>;
+  }) => {
+    const d = payload?.[0]?.payload;
+    if (!active || !d) return null;
+    const pnlPos = d.pnlBase >= 0;
+    return (
+      <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-3.5 text-xs min-w-[220px] space-y-2">
+        <div className="font-mono font-semibold text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 pb-1.5">
+          {d.date}
+        </div>
+        <div className="space-y-1 tabular-nums">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              {t.chartTotalValue}
+            </span>
+            <span className="font-bold text-slate-900 dark:text-white">{fmt(d.totalBase)}</span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-slate-400" />
+              {t.chartInvestedCapital}
+            </span>
+            <span className="font-medium text-slate-700 dark:text-slate-300">
+              {fmt(d.investedBase)}
+            </span>
+          </div>
+        </div>
+        <div className="border-t border-slate-200 dark:border-slate-800 pt-1.5 space-y-1 tabular-nums">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-slate-500 dark:text-slate-400">{t.colPnl}</span>
+            <span
+              className={`font-semibold ${
+                pnlPos
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {pnlPos ? '+' : ''}
+              {fmt(d.pnlBase)} ({formatPct(d.pnlPct, true)})
+            </span>
+          </div>
+          {d.deltaBase !== null && d.deltaPct !== null && (
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-slate-500 dark:text-slate-400">{t.tooltipVsPrev}</span>
+              <span
+                className={`font-medium ${
+                  d.deltaBase >= 0
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {d.deltaBase >= 0 ? '+' : ''}
+                {fmt(d.deltaBase)} ({formatPct(d.deltaPct, true)})
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderHistoryStackedTooltip = ({
+    active,
+    payload,
+  }: {
+    active?: boolean;
+    payload?: ReadonlyArray<{ payload?: (typeof historyWithDelta)[number] }>;
+  }) => {
+    const d = payload?.[0]?.payload;
+    if (!active || !d) return null;
+    const rows = ASSET_TYPES.map((typeKey) => ({
+      typeKey,
+      val: d.byType[typeKey] ?? 0,
+      pct: d.totalBase > 0 ? ((d.byType[typeKey] ?? 0) / d.totalBase) * 100 : 0,
+    }))
+      .filter((r) => r.val > 0)
+      .sort((a, b) => b.val - a.val);
+
+    return (
+      <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-3.5 text-xs min-w-[230px] space-y-2">
+        <div className="flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-1.5">
+          <span className="font-mono font-semibold text-slate-900 dark:text-white">{d.date}</span>
+          <span className="font-bold text-slate-900 dark:text-white tabular-nums">
+            {fmt(d.totalBase)}
+          </span>
+        </div>
+        <div className="space-y-1.5 tabular-nums">
+          {rows.map((r) => (
+            <div key={r.typeKey} className="flex items-center justify-between gap-4">
+              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: ASSET_TYPE_META[r.typeKey].color }}
+                />
+                {t.assetTypes[r.typeKey]}
+              </span>
+              <span className="text-slate-900 dark:text-white font-medium">
+                {fmt(r.val)}{' '}
+                <span className="text-slate-400 dark:text-slate-500">({r.pct.toFixed(1)}%)</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderGroupPieTooltip = ({
+    active,
+    payload,
+  }: {
+    active?: boolean;
+    payload?: ReadonlyArray<{ payload?: GroupSummary }>;
+  }) => {
+    const g = payload?.[0]?.payload;
+    if (!active || !g) return null;
+    const pos = g.pnlBase >= 0;
+    return (
+      <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-3.5 text-xs min-w-[210px] space-y-2">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-1.5">
+          <span className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
+            <span
+              className="w-2.5 h-2.5 rounded-full shrink-0"
+              style={{ backgroundColor: g.color }}
+            />
+            {g.label}
+          </span>
+          <span className="text-[11px] text-slate-400">
+            {g.count} {t.filteredAssets}
+          </span>
+        </div>
+        <div className="space-y-1 tabular-nums">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-slate-500 dark:text-slate-400">{t.chartValue}</span>
+            <span className="font-bold text-slate-900 dark:text-white">{fmt(g.totalBase)}</span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-slate-500 dark:text-slate-400">{t.tooltipWeight}</span>
+            <span className="font-semibold text-slate-800 dark:text-slate-200">
+              {g.weightPct.toFixed(1)}%
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-slate-500 dark:text-slate-400">{t.kpiInvested}</span>
+            <span className="text-slate-700 dark:text-slate-300">{fmt(g.investedBase)}</span>
+          </div>
+          <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-200 dark:border-slate-800">
+            <span className="text-slate-500 dark:text-slate-400">{t.colPnl}</span>
+            <span
+              className={`font-semibold ${
+                pos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {pos ? '+' : ''}
+              {fmt(g.pnlBase)} ({formatPct(g.pnlPct, true)})
+            </span>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   const localizedByType = byType.map((g) => ({
@@ -248,7 +410,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
               {historyMode === 'total' ? (
-                <AreaChart data={history} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                <AreaChart
+                  data={historyWithDelta}
+                  margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
+                >
                   <defs>
                     <linearGradient id="gradTotal" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
@@ -274,13 +439,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                     axisLine={false}
                     tickFormatter={(v) => fmt(v, true)}
                   />
-                  <Tooltip
-                    {...tooltipStyles}
-                    formatter={(value: number, name: string) => [
-                      fmt(value),
-                      name === 'totalBase' ? t.chartTotalValue : t.chartInvestedCapital,
-                    ]}
-                  />
+                  <Tooltip content={renderHistoryTotalTooltip} />
                   <Area
                     type="monotone"
                     dataKey="investedBase"
@@ -299,7 +458,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 </AreaChart>
               ) : (
                 <AreaChart
-                  data={history.map((h) => ({ date: h.date, ...h.byType }))}
+                  data={historyWithDelta}
                   margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke={chart.gridStroke} vertical={false} />
@@ -317,13 +476,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                     axisLine={false}
                     tickFormatter={(v) => fmt(v, true)}
                   />
-                  <Tooltip
-                    {...tooltipStyles}
-                    formatter={(value: number, name: string) => [
-                      fmt(value),
-                      t.assetTypes[name as AssetType] ?? name,
-                    ]}
-                  />
+                  <Tooltip content={renderHistoryStackedTooltip} />
                   {ASSET_TYPES.map((type) => (
                     <Area
                       key={type}
@@ -366,10 +519,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                       <Cell key={entry.key} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip
-                    {...tooltipStyles}
-                    formatter={(value: number) => [fmt(value), t.chartValue]}
-                  />
+                  <Tooltip content={renderGroupPieTooltip} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -437,10 +587,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                       <Cell key={entry.key} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip
-                    {...tooltipStyles}
-                    formatter={(value: number) => [fmt(value), t.chartValue]}
-                  />
+                  <Tooltip content={renderGroupPieTooltip} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
