@@ -8,8 +8,10 @@ import {
   Trash2,
   Calendar,
   Settings,
+  RefreshCw,
 } from 'lucide-react';
 import { ASSET_TYPES } from '../lib/constants';
+import { fetchTickerPrice } from '../lib/prices';
 import {
   cleanPortfolioForExport,
   computeEntryNative,
@@ -89,9 +91,69 @@ export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
   const [rows, setRows] = useState<EditableRow[]>(() => buildRowsFromSnapshot(latest));
   const [savedBanner, setSavedBanner] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [refreshingRows, setRefreshingRows] = useState(false);
+  const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
 
   const baseCur = (portfolio.currency || 'EUR').toUpperCase();
   const fmt = (v: number) => formatCurrency(v, baseCur, false, locale);
+
+  const handleRefreshRowPrices = async () => {
+    const eligible = rows.filter((r) => {
+      if (!r.included || r.mode !== 'quotes') return false;
+      const a = portfolio.assets.find((x) => String(x.id) === String(r.assetId));
+      return Boolean(a?.ticker?.trim()) && a?.type !== 'cash';
+    });
+    if (eligible.length === 0) {
+      setRefreshMsg(t.pricesNoTickers);
+      setTimeout(() => setRefreshMsg(null), 3500);
+      return;
+    }
+
+    setRefreshingRows(true);
+    setRefreshMsg(null);
+    let okCount = 0;
+
+    try {
+      const updates = await Promise.all(
+        eligible.map(async (r) => {
+          const asset = portfolio.assets.find((x) => String(x.id) === String(r.assetId))!;
+          const cur = (asset.currency || baseCur).toUpperCase();
+          const quote = await fetchTickerPrice({
+            ticker: asset.ticker!,
+            type: asset.type,
+            targetCurrency: cur,
+            baseCurrency: baseCur,
+            fxRates: rates,
+          });
+          return { assetId: r.assetId, quote };
+        })
+      );
+
+      setRows((prev) =>
+        prev.map((row) => {
+          const match = updates.find((u) => String(u.assetId) === String(row.assetId));
+          if (!match?.quote) return row;
+          okCount += 1;
+          const p = match.quote.price;
+          const formatted =
+            p >= 100 ? Number(p.toFixed(2)) : p >= 1 ? Number(p.toFixed(4)) : Number(p.toFixed(6));
+          return { ...row, price: String(formatted) };
+        })
+      );
+
+      const finalOk = updates.filter((u) => Boolean(u.quote)).length;
+      setRefreshMsg(
+        finalOk > 0
+          ? t.pricesUpdatedBanner
+              .replace('{ok}', String(finalOk))
+              .replace('{total}', String(eligible.length))
+          : t.pricesNoneFound
+      );
+      setTimeout(() => setRefreshMsg(null), 4000);
+    } finally {
+      setRefreshingRows(false);
+    }
+  };
 
   const updateRow = (assetId: number | string, patch: Partial<EditableRow>) => {
     setRows((prev) =>
@@ -181,7 +243,16 @@ export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
               {t.snapRecorderDesc}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={refreshingRows}
+              onClick={() => void handleRefreshRowPrices()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-50 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs font-semibold cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshingRows ? 'animate-spin' : ''}`} />
+              {refreshingRows ? t.refreshingPrices : t.btnRefreshPrices}
+            </button>
             <input
               type="date"
               required
@@ -198,6 +269,12 @@ export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
             </button>
           </div>
         </div>
+
+        {refreshMsg && (
+          <div className="px-4 py-2 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-800 dark:text-sky-200 text-xs">
+            {refreshMsg}
+          </div>
+        )}
 
         {savedBanner && (
           <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs">

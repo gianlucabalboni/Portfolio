@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { RefreshCw, X } from 'lucide-react';
 import { ASSET_TYPES } from '../lib/constants';
+import { formatCurrency } from '../lib/calculations';
 import { useI18n } from '../lib/i18n';
+import { fetchTickerPrice } from '../lib/prices';
 import type { AssetDef, AssetType, SnapshotEntry } from '../types/portfolio';
 
 interface AssetModalProps {
   baseCurrency: string;
+  fxRates: Record<string, number>;
   initialAsset?: AssetDef;
   initialEntry?: SnapshotEntry;
   existingBrokers: string[];
@@ -16,15 +19,29 @@ interface AssetModalProps {
   ) => void;
 }
 
+type EntryMode = 'quotes' | 'fromValue' | 'total';
+
+function roundPrice(n: number): string {
+  if (n >= 100) return Number(n.toFixed(2)).toString();
+  if (n >= 1) return Number(n.toFixed(4)).toString();
+  return Number(n.toFixed(6)).toString();
+}
+
+function roundQty(n: number, type: AssetType): number {
+  const decimals = type === 'crypto' ? 8 : 6;
+  return Number(n.toFixed(decimals));
+}
+
 export const AssetModal: React.FC<AssetModalProps> = ({
   baseCurrency,
+  fxRates,
   initialAsset,
   initialEntry,
   existingBrokers,
   onClose,
   onSave,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [name, setName] = useState(initialAsset?.name ?? '');
   const [type, setType] = useState<AssetType>(initialAsset?.type ?? 'etf');
   const [broker, setBroker] = useState(initialAsset?.broker ?? '');
@@ -42,7 +59,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
     initialAsset?.expectedReturn?.toString() ?? ''
   );
 
-  const defaultMode: 'quotes' | 'total' = initialEntry
+  const defaultMode: EntryMode = initialEntry
     ? typeof initialEntry.qty === 'number'
       ? 'quotes'
       : 'total'
@@ -50,12 +67,24 @@ export const AssetModal: React.FC<AssetModalProps> = ({
     ? 'total'
     : 'quotes';
 
-  const [entryMode, setEntryMode] = useState<'quotes' | 'total'>(defaultMode);
+  const [entryMode, setEntryMode] = useState<EntryMode>(defaultMode);
   const [qty, setQty] = useState(initialEntry?.qty?.toString() ?? '');
   const [buyPrice, setBuyPrice] = useState(initialEntry?.buyPrice?.toString() ?? '');
   const [price, setPrice] = useState(initialEntry?.price?.toString() ?? '');
   const [invested, setInvested] = useState(initialEntry?.invested?.toString() ?? '');
-  const [total, setTotal] = useState(initialEntry?.total?.toString() ?? '');
+  const [total, setTotal] = useState(() => {
+    if (initialEntry?.total !== undefined) return initialEntry.total.toString();
+    if (typeof initialEntry?.qty === 'number' && typeof initialEntry?.price === 'number') {
+      return Number((initialEntry.qty * initialEntry.price).toFixed(2)).toString();
+    }
+    return '';
+  });
+
+  const [fetchingPrice, setFetchingPrice] = useState(false);
+  const [priceFeedback, setPriceFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
 
   const parseOptNum = (v: string): number | undefined => {
     const n = parseFloat(v.replace(',', '.'));
@@ -69,6 +98,50 @@ export const AssetModal: React.FC<AssetModalProps> = ({
     }
   };
 
+  const activeCur = (currency.trim() || baseCurrency).toUpperCase();
+
+  const handleFetchPrice = async () => {
+    if (!ticker.trim() || type === 'cash') return;
+    setFetchingPrice(true);
+    setPriceFeedback(null);
+    try {
+      const res = await fetchTickerPrice({
+        ticker: ticker.trim(),
+        type,
+        targetCurrency: activeCur,
+        baseCurrency,
+        fxRates,
+      });
+      if (res) {
+        setPrice(roundPrice(res.price));
+        setPriceFeedback({
+          ok: true,
+          message: t.priceFetchedMsg
+            .replace('{price}', formatCurrency(res.price, res.currency, false, locale))
+            .replace('{symbol}', res.symbolUsed)
+            .replace('{source}', res.source),
+        });
+      } else {
+        setPriceFeedback({
+          ok: false,
+          message: t.priceNotFoundMsg.replace('{ticker}', ticker.trim().toUpperCase()),
+        });
+      }
+    } finally {
+      setFetchingPrice(false);
+    }
+  };
+
+  const computedFromValue = useMemo(() => {
+    const curVal = parseOptNum(total);
+    const curP = parseOptNum(price);
+    const buyP = parseOptNum(buyPrice) ?? curP;
+    if (!curVal || curVal <= 0 || !curP || curP <= 0) return null;
+    const calcQty = roundQty(curVal / curP, type);
+    const calcInvested = buyP ? calcQty * buyP : curVal;
+    return { calcQty, calcInvested };
+  }, [total, price, buyPrice, type]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !broker.trim()) return;
@@ -78,9 +151,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
       name: name.trim(),
       type,
       broker: broker.trim(),
-      ...(currency.trim().toUpperCase() !== baseCurrency.toUpperCase()
-        ? { currency: currency.trim().toUpperCase() }
-        : {}),
+      ...(activeCur !== baseCurrency.toUpperCase() ? { currency: activeCur } : {}),
       ...(ticker.trim() ? { ticker: ticker.trim() } : {}),
       ...(isin.trim() ? { isin: isin.trim() } : {}),
       ...(region.trim() ? { region: region.trim() } : {}),
@@ -97,19 +168,31 @@ export const AssetModal: React.FC<AssetModalProps> = ({
         : {}),
     };
 
-    const entryPayload: Omit<SnapshotEntry, 'id'> =
-      entryMode === 'quotes'
-        ? {
-            qty: parseOptNum(qty) ?? 0,
-            buyPrice: parseOptNum(buyPrice) ?? parseOptNum(price) ?? 0,
-            price: parseOptNum(price) ?? 0,
-          }
-        : {
-            total: parseOptNum(total) ?? 0,
-            ...(type !== 'cash' && parseOptNum(invested) !== undefined
-              ? { invested: parseOptNum(invested) }
-              : {}),
-          };
+    let entryPayload: Omit<SnapshotEntry, 'id'>;
+    if (entryMode === 'quotes' && type !== 'cash') {
+      entryPayload = {
+        qty: parseOptNum(qty) ?? 0,
+        buyPrice: parseOptNum(buyPrice) ?? parseOptNum(price) ?? 0,
+        price: parseOptNum(price) ?? 0,
+      };
+    } else if (entryMode === 'fromValue' && type !== 'cash') {
+      const curVal = parseOptNum(total) ?? 0;
+      const curP = parseOptNum(price) ?? parseOptNum(buyPrice) ?? 0;
+      const buyP = parseOptNum(buyPrice) ?? curP;
+      const calcQty = curP > 0 ? roundQty(curVal / curP, type) : 0;
+      entryPayload = {
+        qty: calcQty,
+        buyPrice: buyP,
+        price: curP,
+      };
+    } else {
+      entryPayload = {
+        total: parseOptNum(total) ?? 0,
+        ...(type !== 'cash' && parseOptNum(invested) !== undefined
+          ? { invested: parseOptNum(invested) }
+          : {}),
+      };
+    }
 
     onSave(assetPayload, entryPayload);
   };
@@ -120,6 +203,8 @@ export const AssetModal: React.FC<AssetModalProps> = ({
     'w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm text-slate-900 dark:text-white tabular-nums focus:outline-none focus:border-emerald-500';
   const inputXs =
     'w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-xs text-slate-900 dark:text-white';
+
+  const canFetch = Boolean(ticker.trim()) && type !== 'cash';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-slate-950/80 backdrop-blur-sm p-4">
@@ -204,27 +289,58 @@ export const AssetModal: React.FC<AssetModalProps> = ({
               <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">
                 {t.fieldTicker}
               </label>
-              <input
-                value={ticker}
-                onChange={(e) => setTicker(e.target.value)}
-                placeholder="VWCE, AAPL, BTC"
-                className={inputBase}
-              />
+              <div className="flex items-center gap-1.5">
+                <input
+                  value={ticker}
+                  onChange={(e) => {
+                    setTicker(e.target.value);
+                    if (priceFeedback) setPriceFeedback(null);
+                  }}
+                  placeholder="VWCE, AAPL, BTC"
+                  className={inputBase}
+                />
+                {type !== 'cash' && (
+                  <button
+                    type="button"
+                    disabled={!canFetch || fetchingPrice}
+                    onClick={() => void handleFetchPrice()}
+                    title={t.btnFetchPrice}
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-40 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs font-medium cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${fetchingPrice ? 'animate-spin' : ''}`} />
+                    <span className="hidden sm:inline">
+                      {fetchingPrice ? t.fetchingPrice : t.btnFetchPrice}
+                    </span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
+          {priceFeedback && (
+            <div
+              className={`px-3 py-2 rounded-xl text-xs border ${
+                priceFeedback.ok
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+              }`}
+            >
+              {priceFeedback.message}
+            </div>
+          )}
+
           {/* Position in current snapshot */}
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                {t.fieldCurrentSnapshotValue} ({currency || baseCurrency})
+                {t.fieldCurrentSnapshotValue} ({activeCur})
               </span>
               {type !== 'cash' && (
                 <div className="inline-flex rounded-lg bg-slate-200/70 dark:bg-slate-900 p-0.5 border border-slate-300 dark:border-slate-800 text-[11px]">
                   <button
                     type="button"
                     onClick={() => setEntryMode('quotes')}
-                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                    className={`px-2 py-1 rounded-md cursor-pointer ${
                       entryMode === 'quotes'
                         ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
                         : 'text-slate-500 dark:text-slate-400'
@@ -234,8 +350,19 @@ export const AssetModal: React.FC<AssetModalProps> = ({
                   </button>
                   <button
                     type="button"
+                    onClick={() => setEntryMode('fromValue')}
+                    className={`px-2 py-1 rounded-md cursor-pointer ${
+                      entryMode === 'fromValue'
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {t.modeFromValue}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setEntryMode('total')}
-                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                    className={`px-2 py-1 rounded-md cursor-pointer ${
                       entryMode === 'total'
                         ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
                         : 'text-slate-500 dark:text-slate-400'
@@ -247,7 +374,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
               )}
             </div>
 
-            {entryMode === 'quotes' && type !== 'cash' ? (
+            {entryMode === 'quotes' && type !== 'cash' && (
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
@@ -289,7 +416,75 @@ export const AssetModal: React.FC<AssetModalProps> = ({
                   />
                 </div>
               </div>
-            ) : (
+            )}
+
+            {entryMode === 'fromValue' && type !== 'cash' && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                      {t.fieldCurrentValue}
+                    </label>
+                    <input
+                      required
+                      type="number"
+                      step="any"
+                      value={total}
+                      onChange={(e) => setTotal(e.target.value)}
+                      className={inputSm}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                      {t.fieldBuyPrice}
+                    </label>
+                    <input
+                      required
+                      type="number"
+                      step="any"
+                      value={buyPrice}
+                      onChange={(e) => setBuyPrice(e.target.value)}
+                      className={inputSm}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                      {t.fieldCurrentPrice}
+                    </label>
+                    <input
+                      required
+                      type="number"
+                      step="any"
+                      value={price}
+                      onChange={(e) => setPrice(e.target.value)}
+                      className={inputSm}
+                    />
+                  </div>
+                </div>
+                {computedFromValue ? (
+                  <div className="px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                    <span className="text-slate-700 dark:text-slate-200">
+                      {t.calculatedQtyPreview}:{' '}
+                      <strong className="text-emerald-700 dark:text-emerald-400 font-mono">
+                        {computedFromValue.calcQty}
+                      </strong>
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400">
+                      {t.calculatedInvestedPreview}:{' '}
+                      <strong className="text-slate-800 dark:text-slate-200">
+                        {formatCurrency(computedFromValue.calcInvested, activeCur, false, locale)}
+                      </strong>
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {t.fromValueHint}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {(entryMode === 'total' || type === 'cash') && (
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">

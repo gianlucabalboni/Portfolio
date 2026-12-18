@@ -23,6 +23,7 @@ import { SnapshotsTab } from './components/SnapshotsTab';
 import { AssetModal } from './components/AssetModal';
 import { PasteJsonModal } from './components/PasteJsonModal';
 import { fetchExchangeRates } from './lib/fx';
+import { fetchTickerPrice } from './lib/prices';
 import {
   downloadJsonFallback,
   isFileSystemAccessSupported,
@@ -81,6 +82,8 @@ export default function App() {
   const [nameDraft, setNameDraft] = useState('');
   const [fileHandle, setFileHandle] = useState<FileSystemFileHandleLike | null>(null);
   const [justSaved, setJustSaved] = useState(false);
+  const [refreshingPrices, setRefreshingPrices] = useState(false);
+  const [priceStatusBanner, setPriceStatusBanner] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -344,6 +347,83 @@ export default function App() {
       ...prev,
       snapshots: prev.snapshots.filter((s) => s.date !== date),
     }));
+  };
+
+  const handleRefreshAllPrices = async () => {
+    if (!portfolio) return;
+    const sorted = sortSnapshots(portfolio.snapshots);
+    const latest = sorted[sorted.length - 1];
+    if (!latest) return;
+
+    const base = (portfolio.currency || 'EUR').toUpperCase();
+    const assetMap = new Map<string, AssetDef>();
+    for (const a of portfolio.assets) assetMap.set(String(a.id), a);
+
+    const eligible = latest.assets.filter((entry) => {
+      if (typeof entry.qty !== 'number') return false;
+      const a = assetMap.get(String(entry.id));
+      return Boolean(a?.ticker?.trim()) && a?.type !== 'cash';
+    });
+
+    if (eligible.length === 0) {
+      setPriceStatusBanner(t.pricesNoTickers);
+      setTimeout(() => setPriceStatusBanner(null), 4000);
+      return;
+    }
+
+    setRefreshingPrices(true);
+    setPriceStatusBanner(null);
+
+    try {
+      const results = await Promise.all(
+        eligible.map(async (entry) => {
+          const asset = assetMap.get(String(entry.id))!;
+          const cur = (asset.currency || base).toUpperCase();
+          const quote = await fetchTickerPrice({
+            ticker: asset.ticker!,
+            type: asset.type,
+            targetCurrency: cur,
+            baseCurrency: base,
+            fxRates: fx.rates,
+          });
+          return { id: entry.id, quote };
+        })
+      );
+
+      const priceById = new Map<string, number>();
+      for (const r of results) {
+        if (r.quote) {
+          const p = r.quote.price;
+          const rounded =
+            p >= 100 ? Number(p.toFixed(2)) : p >= 1 ? Number(p.toFixed(4)) : Number(p.toFixed(6));
+          priceById.set(String(r.id), rounded);
+        }
+      }
+
+      if (priceById.size > 0) {
+        updatePortfolio((prev) => {
+          const s = sortSnapshots(prev.snapshots);
+          const last = { ...s[s.length - 1] };
+          last.assets = last.assets.map((entry) => {
+            const newPrice = priceById.get(String(entry.id));
+            if (newPrice === undefined) return entry;
+            return { ...entry, price: newPrice };
+          });
+          s[s.length - 1] = last;
+          return { ...prev, snapshots: s };
+        });
+        setPriceStatusBanner(
+          t.pricesUpdatedBanner
+            .replace('{ok}', String(priceById.size))
+            .replace('{total}', String(eligible.length))
+        );
+      } else {
+        setPriceStatusBanner(t.pricesNoneFound);
+      }
+      setTimeout(() => setPriceStatusBanner(null), 4500);
+    } finally {
+      setRefreshingPrices(false);
+    }
   };
 
   const computed = useMemo(() => {
@@ -701,6 +781,9 @@ export default function App() {
           <AssetsTab
             currency={baseCur}
             positions={computed.positions}
+            refreshingPrices={refreshingPrices}
+            priceStatusBanner={priceStatusBanner}
+            onRefreshPrices={() => void handleRefreshAllPrices()}
             onAddAsset={() => setAssetModalState({ open: true })}
             onEditAsset={(id) => setAssetModalState({ open: true, editingId: id })}
             onDeleteAsset={handleDeleteAsset}
@@ -741,6 +824,7 @@ export default function App() {
       {assetModalState.open && (
         <AssetModal
           baseCurrency={baseCur}
+          fxRates={fx.rates}
           initialAsset={editingAsset}
           initialEntry={editingEntry}
           existingBrokers={existingBrokers}

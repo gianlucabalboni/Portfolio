@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Search, Pencil, Trash2, ArrowUpDown, Repeat } from 'lucide-react';
+import { Plus, Search, Pencil, Trash2, ArrowUpDown, Repeat, RefreshCw } from 'lucide-react';
 import { ASSET_TYPES, ASSET_TYPE_META } from '../lib/constants';
 import { formatCurrency, formatPct } from '../lib/calculations';
 import { useI18n } from '../lib/i18n';
@@ -8,6 +8,9 @@ import type { AssetType, ComputedPosition } from '../types/portfolio';
 interface AssetsTabProps {
   currency: string;
   positions: ComputedPosition[];
+  refreshingPrices: boolean;
+  priceStatusBanner: string | null;
+  onRefreshPrices: () => void;
   onAddAsset: () => void;
   onEditAsset: (assetId: number | string) => void;
   onDeleteAsset: (assetId: number | string) => void;
@@ -18,6 +21,9 @@ type SortKey = 'totalBase' | 'pnlBase' | 'pnlPct' | 'weightPct' | 'name';
 export const AssetsTab: React.FC<AssetsTabProps> = ({
   currency,
   positions,
+  refreshingPrices,
+  priceStatusBanner,
+  onRefreshPrices,
   onAddAsset,
   onEditAsset,
   onDeleteAsset,
@@ -133,6 +139,15 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
           </select>
 
           <button
+            onClick={onRefreshPrices}
+            disabled={refreshingPrices}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-50 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-wait"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshingPrices ? 'animate-spin' : ''}`} />
+            {refreshingPrices ? t.refreshingPrices : t.btnRefreshPrices}
+          </button>
+
+          <button
             onClick={onAddAsset}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
           >
@@ -141,6 +156,12 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
           </button>
         </div>
       </div>
+
+      {priceStatusBanner && (
+        <div className="px-4 py-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-800 dark:text-sky-200 text-xs font-medium">
+          {priceStatusBanner}
+        </div>
+      )}
 
       {/* Summary bar for current filter */}
       {(typeFilter !== 'all' || brokerFilter !== 'all' || search) && (
