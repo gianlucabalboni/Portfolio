@@ -18,7 +18,7 @@ Converti la descrizione del mio portafoglio in un file JSON valido rispettando E
 - "assets": array dell'anagrafica statica degli strumenti. Ogni oggetto ha:
   - "id": numero intero progressivo (1, 2, 3...)
   - "name": nome leggibile dell'asset
-  - "type": uno tra "cash", "etf", "stock", "bond", "crypto"
+  - "type": uno tra "cash", "etf", "fund", "stock", "bond", "crypto"
   - "broker": nome della banca, broker o wallet
   - Campi opzionali (includi solo se noti):
     - "currency": codice valuta (OMISSO se uguale alla valuta base del portafoglio)
@@ -63,7 +63,7 @@ Convert my portfolio description into a valid JSON file following THIS EXACT min
 - "assets": array of static instrument definitions. Each item has:
   - "id": progressive integer (1, 2, 3...)
   - "name": human-readable asset name
-  - "type": one of "cash", "etf", "stock", "bond", "crypto"
+  - "type": one of "cash", "etf", "fund", "stock", "bond", "crypto"
   - "broker": bank, broker, or wallet name
   - Optional fields (include only if known):
     - "currency": currency code (OMIT if equal to portfolio base currency)
@@ -105,6 +105,7 @@ const translations = {
     assetTypes: {
       cash: 'Liquidità',
       etf: 'ETF',
+      fund: 'Fondi',
       stock: 'Azioni',
       bond: 'Obbligazioni',
       crypto: 'Crypto',
@@ -112,6 +113,7 @@ const translations = {
     assetTypesShort: {
       cash: 'Cash',
       etf: 'ETF',
+      fund: 'Fondi',
       stock: 'Azioni',
       bond: 'Bond',
       crypto: 'Crypto',
@@ -343,6 +345,7 @@ const translations = {
     assetTypes: {
       cash: 'Cash',
       etf: 'ETF',
+      fund: 'Funds',
       stock: 'Stocks',
       bond: 'Bonds',
       crypto: 'Crypto',
@@ -350,6 +353,7 @@ const translations = {
     assetTypesShort: {
       cash: 'Cash',
       etf: 'ETF',
+      fund: 'Fund',
       stock: 'Stock',
       bond: 'Bond',
       crypto: 'Crypto',

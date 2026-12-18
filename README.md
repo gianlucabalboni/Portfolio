@@ -1,6 +1,6 @@
 # Portfolio
 
-A lightweight, **100% client-side** web dashboard for visualizing, updating, and forecasting your investment portfolio (**cash, ETFs, stocks, bonds, and crypto**) across multiple brokers—powered by a single, minimal, human- and AI-friendly JSON file.
+A lightweight, **100% client-side** web dashboard for visualizing, updating, and forecasting your investment portfolio (**cash, ETFs, mutual funds, stocks, bonds, and crypto**) across multiple brokers—powered by a single, minimal, human- and AI-friendly JSON file.
 
 > **Privacy-first:** No backend, no accounts, no database, no tracking. Your financial data never leaves your browser.
 
@@ -8,7 +8,7 @@ A lightweight, **100% client-side** web dashboard for visualizing, updating, and
 
 ## Features
 
-- **5 Asset Classes & Multi-Broker**: Track `cash`, `etf`, `stock`, `bond`, and `crypto` across any number of banks, brokers, and wallets.
+- **6 Asset Classes & Multi-Broker**: Track `cash`, `etf`, `fund`, `stock`, `bond`, and `crypto` across any number of banks, brokers, and wallets.
 - **Minimal, Normalized JSON Schema**:
   - `assets`: static instrument metadata (name, type, broker, optional ticker/ISIN/region/TER/yields).
   - `snapshots`: chronological snapshots storing only non-recalculable values (`qty`, `buyPrice`, `price` for quoted assets; `total` for cash; `invested` + `total` for lump-sum positions). The latest snapshot automatically represents your current portfolio state.

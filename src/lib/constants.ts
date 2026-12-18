@@ -1,6 +1,6 @@
 import type { AssetType, Frequency } from '../types/portfolio';
 
-export const ASSET_TYPES: AssetType[] = ['cash', 'etf', 'stock', 'bond', 'crypto'];
+export const ASSET_TYPES: AssetType[] = ['cash', 'etf', 'fund', 'stock', 'bond', 'crypto'];
 
 export const ASSET_TYPE_META: Record<
   AssetType,
@@ -21,6 +21,14 @@ export const ASSET_TYPE_META: Record<
     bgClass: 'bg-emerald-500/10 dark:bg-emerald-500/15 border-emerald-500/30',
     textClass: 'text-emerald-700 dark:text-emerald-400',
     defaultReturn: 7.0,
+  },
+  fund: {
+    label: 'Fondi',
+    shortLabel: 'Fondi',
+    color: '#14b8a6',
+    bgClass: 'bg-teal-500/10 dark:bg-teal-500/15 border-teal-500/30',
+    textClass: 'text-teal-700 dark:text-teal-400',
+    defaultReturn: 5.5,
   },
   stock: {
     label: 'Azioni',
@@ -71,6 +79,7 @@ export const FREQUENCY_META: Record<Frequency, { label: string; perYear: number 
 export const DEFAULT_EXPECTED_RETURNS: Record<AssetType, number> = {
   cash: 2.0,
   bond: 3.5,
+  fund: 5.5,
   etf: 7.0,
   stock: 8.0,
   crypto: 12.0,
@@ -85,7 +94,7 @@ Converti la descrizione del mio portafoglio in un file JSON valido rispettando E
 - "assets": array dell'anagrafica statica degli strumenti. Ogni oggetto ha:
   - "id": numero intero progressivo (1, 2, 3...)
   - "name": nome leggibile dell'asset
-  - "type": uno tra "cash", "etf", "stock", "bond", "crypto"
+  - "type": uno tra "cash", "etf", "fund", "stock", "bond", "crypto"
   - "broker": nome della banca, broker o wallet
   - Campi opzionali (includi solo se noti):
     - "currency": codice valuta (OMISSO se uguale alla valuta base del portafoglio)

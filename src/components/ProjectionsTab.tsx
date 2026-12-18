@@ -384,7 +384,7 @@ export const ProjectionsTab: React.FC<ProjectionsTabProps> = ({
           <div className="text-xs text-slate-500 dark:text-slate-400 mb-2.5">
             {t.expectedReturnsDesc}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
             {ASSET_TYPES.map((typeKey) => (
               <div
                 key={typeKey}
@@ -587,7 +587,7 @@ export const ProjectionsTab: React.FC<ProjectionsTabProps> = ({
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
             {t.projectedMixTitle.replace('{year}', String(finalPoint.calendarYear))}
           </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {ASSET_TYPES.map((typeKey) => {
               const val = finalPoint.byType[typeKey];
               const pct = finalPoint.base > 0 ? (val / finalPoint.base) * 100 : 0;

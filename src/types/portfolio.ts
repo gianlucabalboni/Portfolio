@@ -1,4 +1,4 @@
-export type AssetType = 'cash' | 'etf' | 'stock' | 'bond' | 'crypto';
+export type AssetType = 'cash' | 'etf' | 'fund' | 'stock' | 'bond' | 'crypto';
 
 export type Frequency = 'weekly' | 'monthly' | 'quarterly' | 'yearly';
 

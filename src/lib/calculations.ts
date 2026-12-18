@@ -278,6 +278,7 @@ export function computeHistory(
     const byType: Record<AssetType, number> = {
       cash: 0,
       etf: 0,
+      fund: 0,
       stock: 0,
       bond: 0,
       crypto: 0,
@@ -319,6 +320,7 @@ export function computeRebalancing(
   const totalsByType: Record<AssetType, number> = {
     cash: 0,
     etf: 0,
+    fund: 0,
     stock: 0,
     bond: 0,
     crypto: 0,
@@ -379,6 +381,7 @@ export function computeProjections(params: {
   const initialByType: Record<AssetType, number> = {
     cash: 0,
     etf: 0,
+    fund: 0,
     stock: 0,
     bond: 0,
     crypto: 0,
@@ -386,6 +389,7 @@ export function computeProjections(params: {
   const customReturnSum: Record<AssetType, number> = {
     cash: 0,
     etf: 0,
+    fund: 0,
     stock: 0,
     bond: 0,
     crypto: 0,
@@ -409,6 +413,7 @@ export function computeProjections(params: {
   const monthlyPacByType: Record<AssetType, number> = {
     cash: 0,
     etf: 0,
+    fund: 0,
     stock: 0,
     bond: 0,
     crypto: 0,
@@ -620,7 +625,7 @@ export function validatePortfolioJson(raw: unknown): { ok: true; data: Portfolio
     if (typeof a.type !== 'string' || !validTypes.has(a.type)) {
       return {
         ok: false,
-        error: `Asset "${a.name}": "type" deve essere uno tra cash, etf, stock, bond, crypto.`,
+        error: `Asset "${a.name}": "type" deve essere uno tra cash, etf, fund, stock, bond, crypto.`,
       };
     }
     if (typeof a.broker !== 'string' || !a.broker.trim()) {

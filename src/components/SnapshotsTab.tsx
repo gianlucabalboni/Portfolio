@@ -526,7 +526,7 @@ export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
                 {t.totalLabel}: {targetSum}%
               </span>
             </div>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
               {ASSET_TYPES.map((typeKey) => (
                 <div key={typeKey} className="space-y-1">
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">

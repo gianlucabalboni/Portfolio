@@ -555,7 +555,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
                   className={inputXs}
                 />
               </div>
-              {type === 'etf' && (
+              {(type === 'etf' || type === 'fund') && (
                 <div>
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                     TER (%)
@@ -583,7 +583,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
                   />
                 </div>
               )}
-              {(type === 'stock' || type === 'etf') && (
+              {(type === 'stock' || type === 'etf' || type === 'fund') && (
                 <div>
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                     {t.fieldDividend}
