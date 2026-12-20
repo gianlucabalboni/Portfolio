@@ -281,6 +281,7 @@ export function computeHistory(
       fund: 0,
       stock: 0,
       bond: 0,
+      insurance: 0,
       crypto: 0,
     };
     let totalBase = 0;
@@ -323,6 +324,7 @@ export function computeRebalancing(
     fund: 0,
     stock: 0,
     bond: 0,
+    insurance: 0,
     crypto: 0,
   };
   for (const p of positions) {
@@ -384,6 +386,7 @@ export function computeProjections(params: {
     fund: 0,
     stock: 0,
     bond: 0,
+    insurance: 0,
     crypto: 0,
   };
   const customReturnSum: Record<AssetType, number> = {
@@ -392,6 +395,7 @@ export function computeProjections(params: {
     fund: 0,
     stock: 0,
     bond: 0,
+    insurance: 0,
     crypto: 0,
   };
 
@@ -416,6 +420,7 @@ export function computeProjections(params: {
     fund: 0,
     stock: 0,
     bond: 0,
+    insurance: 0,
     crypto: 0,
   };
 
@@ -477,7 +482,14 @@ export function computeProjections(params: {
       contributed += totalMonthlyContrib;
       for (const t of ASSET_TYPES) {
         const rBase = effectiveReturnByType[t] / 100;
-        const spread = t === 'cash' ? 0.005 : t === 'bond' ? 0.01 : t === 'crypto' ? 0.05 : 0.025;
+        const spread =
+          t === 'cash'
+            ? 0.005
+            : t === 'bond' || t === 'insurance'
+            ? 0.01
+            : t === 'crypto'
+            ? 0.05
+            : 0.025;
         const rPess = Math.max(t === 'cash' ? 0 : -0.02, rBase - spread);
         const rOpt = rBase + spread;
 
@@ -625,7 +637,7 @@ export function validatePortfolioJson(raw: unknown): { ok: true; data: Portfolio
     if (typeof a.type !== 'string' || !validTypes.has(a.type)) {
       return {
         ok: false,
-        error: `Asset "${a.name}": "type" deve essere uno tra cash, etf, fund, stock, bond, crypto.`,
+        error: `Asset "${a.name}": "type" deve essere uno tra cash, etf, fund, stock, bond, insurance, crypto.`,
       };
     }
     if (typeof a.broker !== 'string' || !a.broker.trim()) {

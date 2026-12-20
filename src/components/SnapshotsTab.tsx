@@ -73,7 +73,7 @@ export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
       const e = entryMap.get(String(asset.id));
       const isQuotes = e
         ? typeof e.qty === 'number' && typeof e.price === 'number'
-        : asset.type !== 'cash' && asset.type !== 'bond';
+        : asset.type !== 'cash' && asset.type !== 'bond' && asset.type !== 'insurance';
       return {
         assetId: asset.id,
         included: snap ? Boolean(e) : true,
@@ -526,7 +526,7 @@ export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
                 {t.totalLabel}: {targetSum}%
               </span>
             </div>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-2">
               {ASSET_TYPES.map((typeKey) => (
                 <div key={typeKey} className="space-y-1">
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">

@@ -1,6 +1,6 @@
 import type { AssetType, Frequency } from '../types/portfolio';
 
-export const ASSET_TYPES: AssetType[] = ['cash', 'etf', 'fund', 'stock', 'bond', 'crypto'];
+export const ASSET_TYPES: AssetType[] = ['cash', 'etf', 'fund', 'stock', 'bond', 'insurance', 'crypto'];
 
 export const ASSET_TYPE_META: Record<
   AssetType,
@@ -25,9 +25,9 @@ export const ASSET_TYPE_META: Record<
   fund: {
     label: 'Fondi',
     shortLabel: 'Fondi',
-    color: '#14b8a6',
-    bgClass: 'bg-teal-500/10 dark:bg-teal-500/15 border-teal-500/30',
-    textClass: 'text-teal-700 dark:text-teal-400',
+    color: '#f97316',
+    bgClass: 'bg-orange-500/10 dark:bg-orange-500/15 border-orange-500/30',
+    textClass: 'text-orange-700 dark:text-orange-400',
     defaultReturn: 5.5,
   },
   stock: {
@@ -41,17 +41,25 @@ export const ASSET_TYPE_META: Record<
   bond: {
     label: 'Obbligazioni',
     shortLabel: 'Bond',
-    color: '#f59e0b',
-    bgClass: 'bg-amber-500/10 dark:bg-amber-500/15 border-amber-500/30',
-    textClass: 'text-amber-700 dark:text-amber-400',
+    color: '#eab308',
+    bgClass: 'bg-yellow-500/10 dark:bg-yellow-500/15 border-yellow-500/30',
+    textClass: 'text-yellow-700 dark:text-yellow-400',
     defaultReturn: 3.5,
+  },
+  insurance: {
+    label: 'Polizze',
+    shortLabel: 'Polizza',
+    color: '#ec4899',
+    bgClass: 'bg-pink-500/10 dark:bg-pink-500/15 border-pink-500/30',
+    textClass: 'text-pink-700 dark:text-pink-400',
+    defaultReturn: 3.0,
   },
   crypto: {
     label: 'Crypto',
     shortLabel: 'Crypto',
-    color: '#f43f5e',
-    bgClass: 'bg-rose-500/10 dark:bg-rose-500/15 border-rose-500/30',
-    textClass: 'text-rose-700 dark:text-rose-400',
+    color: '#ef4444',
+    bgClass: 'bg-red-500/10 dark:bg-red-500/15 border-red-500/30',
+    textClass: 'text-red-700 dark:text-red-400',
     defaultReturn: 12.0,
   },
 };
@@ -79,6 +87,7 @@ export const FREQUENCY_META: Record<Frequency, { label: string; perYear: number 
 export const DEFAULT_EXPECTED_RETURNS: Record<AssetType, number> = {
   cash: 2.0,
   bond: 3.5,
+  insurance: 3.0,
   fund: 5.5,
   etf: 7.0,
   stock: 8.0,
@@ -94,7 +103,7 @@ Converti la descrizione del mio portafoglio in un file JSON valido rispettando E
 - "assets": array dell'anagrafica statica degli strumenti. Ogni oggetto ha:
   - "id": numero intero progressivo (1, 2, 3...)
   - "name": nome leggibile dell'asset
-  - "type": uno tra "cash", "etf", "fund", "stock", "bond", "crypto"
+  - "type": uno tra "cash", "etf", "fund", "stock", "bond", "insurance", "crypto"
   - "broker": nome della banca, broker o wallet
   - Campi opzionali (includi solo se noti):
     - "currency": codice valuta (OMISSO se uguale alla valuta base del portafoglio)

@@ -63,7 +63,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
     ? typeof initialEntry.qty === 'number'
       ? 'quotes'
       : 'total'
-    : type === 'cash' || type === 'bond'
+    : type === 'cash' || type === 'bond' || type === 'insurance'
     ? 'total'
     : 'quotes';
 
@@ -94,7 +94,11 @@ export const AssetModal: React.FC<AssetModalProps> = ({
   const handleTypeChange = (nextType: AssetType) => {
     setType(nextType);
     if (!initialEntry) {
-      setEntryMode(nextType === 'cash' || nextType === 'bond' ? 'total' : 'quotes');
+      setEntryMode(
+        nextType === 'cash' || nextType === 'bond' || nextType === 'insurance'
+          ? 'total'
+          : 'quotes'
+      );
     }
   };
 
@@ -555,7 +559,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
                   className={inputXs}
                 />
               </div>
-              {(type === 'etf' || type === 'fund') && (
+              {(type === 'etf' || type === 'fund' || type === 'insurance') && (
                 <div>
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                     TER (%)
@@ -569,7 +573,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
                   />
                 </div>
               )}
-              {(type === 'cash' || type === 'crypto') && (
+              {(type === 'cash' || type === 'crypto' || type === 'insurance') && (
                 <div>
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                     {t.fieldApy}
