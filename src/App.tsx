@@ -14,6 +14,7 @@ import {
   Pencil,
   Check,
   Save,
+  Copy,
 } from 'lucide-react';
 import { LandingView } from './components/LandingView';
 import { OverviewTab } from './components/OverviewTab';
@@ -35,6 +36,7 @@ import {
 import { LanguageSwitcher, useI18n } from './lib/i18n';
 import { ThemeSwitcher } from './lib/theme';
 import {
+  buildPlainTextSummary,
   cleanPortfolioForExport,
   computeCurrentPositions,
   computeHistory,
@@ -59,7 +61,7 @@ import type {
 type TabKey = 'overview' | 'assets' | 'projections' | 'snapshots';
 
 export default function App() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [portfolio, setPortfolio] = useState<PortfolioData | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -82,6 +84,7 @@ export default function App() {
   const [nameDraft, setNameDraft] = useState('');
   const [fileHandle, setFileHandle] = useState<FileSystemFileHandleLike | null>(null);
   const [justSaved, setJustSaved] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(false);
   const [refreshingPrices, setRefreshingPrices] = useState(false);
   const [priceStatusBanner, setPriceStatusBanner] = useState<string | null>(null);
 
@@ -487,6 +490,14 @@ export default function App() {
 
   const existingBrokers = Array.from(new Set(portfolio.assets.map((a) => a.broker))).sort();
 
+  const handleCopySummary = async () => {
+    if (!portfolio || !computed) return;
+    const text = buildPlainTextSummary(portfolio.name, computed.positions, baseCur, locale);
+    await navigator.clipboard.writeText(text);
+    setCopiedSummary(true);
+    setTimeout(() => setCopiedSummary(false), 2000);
+  };
+
   const tabs: { key: TabKey; label: string; icon: React.ReactNode }[] = [
     { key: 'overview', label: t.tabOverview, icon: <LayoutDashboard className="w-4 h-4" /> },
     { key: 'assets', label: t.tabAssets, icon: <Briefcase className="w-4 h-4" /> },
@@ -620,6 +631,21 @@ export default function App() {
           <div className="flex items-center gap-2">
             <ThemeSwitcher />
             <LanguageSwitcher />
+
+            <button
+              onClick={() => void handleCopySummary()}
+              title={t.btnCopySummaryTitle}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 text-xs font-medium cursor-pointer"
+            >
+              {copiedSummary ? (
+                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+              )}
+              <span className="hidden lg:inline">
+                {copiedSummary ? t.btnSummaryCopied : t.btnCopySummary}
+              </span>
+            </button>
 
             <button
               onClick={() => setPasteModalOpen(true)}

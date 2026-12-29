@@ -723,3 +723,32 @@ export function formatPct(value: number, withSign = false): string {
   const sign = withSign && value > 0 ? '+' : '';
   return `${sign}${value.toFixed(2)}%`;
 }
+
+export function buildPlainTextSummary(
+  portfolioName: string,
+  positions: ComputedPosition[],
+  baseCurrency: string,
+  locale = 'it-IT'
+): string {
+  const byBroker = new Map<string, { total: number; items: ComputedPosition[] }>();
+  for (const p of positions) {
+    const broker = p.asset.broker.trim() || 'Altro';
+    const existing = byBroker.get(broker) ?? { total: 0, items: [] };
+    existing.total += p.totalBase;
+    existing.items.push(p);
+    byBroker.set(broker, existing);
+  }
+
+  const sortedBrokers = Array.from(byBroker.entries()).sort((a, b) => b[1].total - a[1].total);
+  const lines: string[] = [portfolioName];
+
+  sortedBrokers.forEach(([broker, group], idx) => {
+    if (idx > 0) lines.push('');
+    lines.push(`${broker}:`);
+    for (const p of group.items) {
+      lines.push(`${p.asset.name} - ${formatCurrency(p.totalBase, baseCurrency, false, locale)}`);
+    }
+  });
+
+  return lines.join('\n');
+}
