@@ -344,6 +344,12 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
                         >
                           {formatPct(p.pnlPct, true)}
                         </div>
+                        {p.incomeBase > 0 && (
+                          <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                            {t.pnlCapitalShort}: {p.capitalPnlBase >= 0 ? '+' : ''}
+                            {fmt(p.capitalPnlBase)} · {t.pnlIncomeShort}: +{fmt(p.incomeBase)}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-3 text-right text-xs tabular-nums text-slate-700 dark:text-slate-300">
                         {p.weightPct.toFixed(1)}%

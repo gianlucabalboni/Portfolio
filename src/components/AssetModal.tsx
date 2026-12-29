@@ -72,6 +72,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
   const [buyPrice, setBuyPrice] = useState(initialEntry?.buyPrice?.toString() ?? '');
   const [price, setPrice] = useState(initialEntry?.price?.toString() ?? '');
   const [invested, setInvested] = useState(initialEntry?.invested?.toString() ?? '');
+  const [income, setIncome] = useState(initialEntry?.income?.toString() ?? '');
   const [total, setTotal] = useState(() => {
     if (initialEntry?.total !== undefined) return initialEntry.total.toString();
     if (typeof initialEntry?.qty === 'number' && typeof initialEntry?.price === 'number') {
@@ -173,11 +174,16 @@ export const AssetModal: React.FC<AssetModalProps> = ({
     };
 
     let entryPayload: Omit<SnapshotEntry, 'id'>;
+    const parsedIncome = type !== 'cash' ? parseOptNum(income) : undefined;
+    const incomeField =
+      parsedIncome !== undefined && parsedIncome > 0 ? { income: parsedIncome } : {};
+
     if (entryMode === 'quotes' && type !== 'cash') {
       entryPayload = {
         qty: parseOptNum(qty) ?? 0,
         buyPrice: parseOptNum(buyPrice) ?? parseOptNum(price) ?? 0,
         price: parseOptNum(price) ?? 0,
+        ...incomeField,
       };
     } else if (entryMode === 'fromValue' && type !== 'cash') {
       const curVal = parseOptNum(total) ?? 0;
@@ -188,6 +194,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
         qty: calcQty,
         buyPrice: buyP,
         price: curP,
+        ...incomeField,
       };
     } else {
       entryPayload = {
@@ -195,6 +202,7 @@ export const AssetModal: React.FC<AssetModalProps> = ({
         ...(type !== 'cash' && parseOptNum(invested) !== undefined
           ? { invested: parseOptNum(invested) }
           : {}),
+        ...incomeField,
       };
     }
 
@@ -517,6 +525,30 @@ export const AssetModal: React.FC<AssetModalProps> = ({
                     />
                   </div>
                 )}
+              </div>
+            )}
+
+            {type !== 'cash' && (
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <label className="block text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                      {t.fieldIncomeReceived}
+                    </label>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      {t.incomeReceivedHint}
+                    </p>
+                  </div>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={income}
+                    onChange={(e) => setIncome(e.target.value)}
+                    placeholder="0"
+                    className="w-full sm:w-32 shrink-0 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-sm text-slate-900 dark:text-white tabular-nums focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
               </div>
             )}
           </div>

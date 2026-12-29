@@ -761,6 +761,7 @@ export default function App() {
             currency={baseCur}
             totalBase={computed.totalBase}
             investedBase={computed.investedBase}
+            totalIncomeBase={computed.totalIncomeBase}
             pnlBase={computed.pnlBase}
             pnlPct={computed.pnlPct}
             annualIncomeBase={computed.annualIncomeBase}

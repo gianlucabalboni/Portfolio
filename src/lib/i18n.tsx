@@ -40,8 +40,10 @@ Converti la descrizione del mio portafoglio in un file JSON valido rispettando E
       (NON inserire "total" o "invested": vengono ricalcolati!)
     - Per liquidità (cash):
       { "id": <id>, "total": <importo> }
-    - Per bond/strumenti di cui si conosce solo il controvalore:
+    - Per bond/polizze/strumenti di cui si conosce solo il controvalore:
       { "id": <id>, "invested": <capitale investito>, "total": <valore attuale> }
+    - Campo opzionale per qualsiasi strumento (es. bond o ETF a distribuzione):
+      "income": <cedole o proventi netti incassati cumulati fino a questa data, finiti in liquidità>
 - "recurring" (opzionale): investimenti periodici / PAC:
   [{ "assetId": <id>, "amount": <importo nella valuta dell'asset>, "frequency": "weekly" | "monthly" | "quarterly" | "yearly" }]
 - "targetAllocation" (opzionale): percentuali target per categoria (somma 100), es:
@@ -85,8 +87,10 @@ Convert my portfolio description into a valid JSON file following THIS EXACT min
       (Do NOT include "total" or "invested": they are recalculated!)
     - For cash:
       { "id": <id>, "total": <amount> }
-    - For bonds/assets where only total value is known:
+    - For bonds/policies/assets where only total value is known:
       { "id": <id>, "invested": <invested amount>, "total": <current value> }
+    - Optional field for any asset (e.g. bonds or distributing ETFs):
+      "income": <cumulative net coupons or distributions received up to this date, added to cash>
 - "recurring" (optional): recurring investments / DCA plans:
   [{ "assetId": <id>, "amount": <amount in asset currency>, "frequency": "weekly" | "monthly" | "quarterly" | "yearly" }]
 - "targetAllocation" (optional): target percentages by category (sum 100), e.g.:
@@ -255,6 +259,13 @@ const translations = {
     fieldCurrentPrice: 'Prezzo Attuale',
     fieldCurrentValue: 'Valore Attuale',
     fieldInvestedOpt: 'Capitale Investito (opz.)',
+    fieldIncomeReceived: 'Cedole / Proventi incassati (in liquidità, opz.)',
+    incomeReceivedHint:
+      'Somma delle cedole o dividendi già accreditati sul conto: si aggiunge al P&L dell\'asset senza falsare il valore della liquidità.',
+    lblIncomeShort: 'Cedole',
+    pnlCapitalShort: 'Cap',
+    pnlIncomeShort: 'Ced',
+    includesIncomeNote: 'Include {amount} di cedole/proventi',
     btnFetchPrice: 'Cerca prezzo',
     fetchingPrice: 'Ricerca...',
     priceFetchedMsg: 'Prezzo trovato: {price} ({symbol} · {source})',
@@ -501,6 +512,13 @@ const translations = {
     fieldCurrentPrice: 'Current Price',
     fieldCurrentValue: 'Current Value',
     fieldInvestedOpt: 'Invested Capital (opt.)',
+    fieldIncomeReceived: 'Coupons / Income received (in cash, opt.)',
+    incomeReceivedHint:
+      'Total net coupons or dividends already paid into your cash account: added to the asset P&L without double-counting cash.',
+    lblIncomeShort: 'Income',
+    pnlCapitalShort: 'Cap',
+    pnlIncomeShort: 'Inc',
+    includesIncomeNote: 'Includes {amount} coupons/income',
     btnFetchPrice: 'Fetch price',
     fetchingPrice: 'Fetching...',
     priceFetchedMsg: 'Price found: {price} ({symbol} · {source})',

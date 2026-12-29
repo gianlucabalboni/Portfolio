@@ -49,6 +49,7 @@ interface EditableRow {
   price: string;
   invested: string;
   total: string;
+  income: string;
 }
 
 export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
@@ -83,6 +84,7 @@ export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
         price: e?.price?.toString() ?? '',
         invested: e?.invested?.toString() ?? '',
         total: e?.total?.toString() ?? '',
+        income: e?.income?.toString() ?? '',
       };
     });
   };
@@ -178,11 +180,15 @@ export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
     const entries: SnapshotEntry[] = [];
     for (const row of rows) {
       if (!row.included) continue;
+      const asset = portfolio.assets.find((a) => String(a.id) === String(row.assetId));
+      const inc = asset?.type !== 'cash' && row.income.trim() ? parseNum(row.income) : 0;
+      const incomeField = inc > 0 ? { income: inc } : {};
+
       if (row.mode === 'quotes') {
         const qty = parseNum(row.qty);
         const price = parseNum(row.price);
         const buyPrice = row.buyPrice.trim() ? parseNum(row.buyPrice) : price;
-        entries.push({ id: row.assetId, qty, buyPrice, price });
+        entries.push({ id: row.assetId, qty, buyPrice, price, ...incomeField });
       } else {
         const total = parseNum(row.total);
         const invested = row.invested.trim() ? parseNum(row.invested) : undefined;
@@ -190,6 +196,7 @@ export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
           id: row.assetId,
           total,
           ...(invested !== undefined && invested !== total ? { invested } : {}),
+          ...incomeField,
         });
       }
     }
@@ -381,6 +388,19 @@ export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
                               className={`w-24 ${inputSm}`}
                             />
                           </label>
+                          <label className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                            {t.lblIncomeShort}
+                            <input
+                              disabled={!row.included}
+                              type="number"
+                              step="any"
+                              min="0"
+                              placeholder="0"
+                              value={row.income}
+                              onChange={(e) => updateRow(row.assetId, { income: e.target.value })}
+                              className={`w-20 ${inputSm}`}
+                            />
+                          </label>
                         </div>
                       ) : (
                         <div className="flex flex-wrap items-center gap-2">
@@ -396,19 +416,36 @@ export const SnapshotsTab: React.FC<SnapshotsTabProps> = ({
                             />
                           </label>
                           {asset.type !== 'cash' && (
-                            <label className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                              {t.lblInvestedShort}
-                              <input
-                                disabled={!row.included}
-                                type="number"
-                                step="any"
-                                value={row.invested}
-                                onChange={(e) =>
-                                  updateRow(row.assetId, { invested: e.target.value })
-                                }
-                                className={`w-28 ${inputSm}`}
-                              />
-                            </label>
+                            <>
+                              <label className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                                {t.lblInvestedShort}
+                                <input
+                                  disabled={!row.included}
+                                  type="number"
+                                  step="any"
+                                  value={row.invested}
+                                  onChange={(e) =>
+                                    updateRow(row.assetId, { invested: e.target.value })
+                                  }
+                                  className={`w-28 ${inputSm}`}
+                                />
+                              </label>
+                              <label className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                                {t.lblIncomeShort}
+                                <input
+                                  disabled={!row.included}
+                                  type="number"
+                                  step="any"
+                                  min="0"
+                                  placeholder="0"
+                                  value={row.income}
+                                  onChange={(e) =>
+                                    updateRow(row.assetId, { income: e.target.value })
+                                  }
+                                  className={`w-20 ${inputSm}`}
+                                />
+                              </label>
+                            </>
                           )}
                         </div>
                       )}

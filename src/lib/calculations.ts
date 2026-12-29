@@ -23,16 +23,21 @@ export function sortSnapshots(snapshots: Snapshot[]): Snapshot[] {
   return [...snapshots].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export function computeEntryNative(entry: SnapshotEntry): { total: number; invested: number } {
+export function computeEntryNative(entry: SnapshotEntry): {
+  total: number;
+  invested: number;
+  income: number;
+} {
+  const income = typeof entry.income === 'number' && entry.income > 0 ? entry.income : 0;
   if (typeof entry.qty === 'number' && typeof entry.price === 'number') {
     const total = entry.qty * entry.price;
     const buy = typeof entry.buyPrice === 'number' ? entry.buyPrice : entry.price;
     const invested = entry.qty * buy;
-    return { total, invested };
+    return { total, invested, income };
   }
   const total = typeof entry.total === 'number' ? entry.total : 0;
   const invested = typeof entry.invested === 'number' ? entry.invested : total;
-  return { total, invested };
+  return { total, invested, income };
 }
 
 export function convertToBase(
@@ -62,6 +67,7 @@ export function computeCurrentPositions(
   latestDate: string | null;
   totalBase: number;
   investedBase: number;
+  totalIncomeBase: number;
   pnlBase: number;
   pnlPct: number;
   annualIncomeBase: number;
@@ -95,6 +101,7 @@ export function computeCurrentPositions(
       latestDate: null,
       totalBase: 0,
       investedBase: 0,
+      totalIncomeBase: 0,
       pnlBase: 0,
       pnlPct: 0,
       annualIncomeBase: 0,
@@ -111,10 +118,12 @@ export function computeCurrentPositions(
     if (!asset) continue;
     const cur = (asset.currency || base).toUpperCase();
     const fxRateToBase = cur === base ? 1 : rates[cur] || 1;
-    const { total: totalNative, invested: investedNative } = computeEntryNative(entry);
+    const { total: totalNative, invested: investedNative, income: incomeNative } = computeEntryNative(entry);
     const totalBase = convertToBase(totalNative, cur, base, rates);
     const investedBase = convertToBase(investedNative, cur, base, rates);
-    const pnlBase = totalBase - investedBase;
+    const incomeBase = convertToBase(incomeNative, cur, base, rates);
+    const capitalPnlBase = totalBase - investedBase;
+    const pnlBase = capitalPnlBase + incomeBase;
     const pnlPct = investedBase > 0 ? (pnlBase / investedBase) * 100 : 0;
 
     // Estimated annual passive income (interest, dividends, coupons)
@@ -133,6 +142,8 @@ export function computeCurrentPositions(
       investedNative,
       totalBase,
       investedBase,
+      capitalPnlBase,
+      incomeBase,
       pnlBase,
       pnlPct,
       annualIncomeBase,
@@ -143,7 +154,8 @@ export function computeCurrentPositions(
 
   const totalBase = rawPositions.reduce((s, p) => s + p.totalBase, 0);
   const investedBase = rawPositions.reduce((s, p) => s + p.investedBase, 0);
-  const pnlBase = totalBase - investedBase;
+  const totalIncomeBase = rawPositions.reduce((s, p) => s + p.incomeBase, 0);
+  const pnlBase = rawPositions.reduce((s, p) => s + p.pnlBase, 0);
   const pnlPct = investedBase > 0 ? (pnlBase / investedBase) * 100 : 0;
   const annualIncomeBase = rawPositions.reduce((s, p) => s + p.annualIncomeBase, 0);
   const annualCostBase = rawPositions.reduce((s, p) => s + p.annualCostBase, 0);
@@ -162,6 +174,7 @@ export function computeCurrentPositions(
     latestDate: latest.date,
     totalBase,
     investedBase,
+    totalIncomeBase,
     pnlBase,
     pnlPct,
     annualIncomeBase,
@@ -180,6 +193,7 @@ export function groupByType(positions: ComputedPosition[], totalBase: number): G
       color: ASSET_TYPE_META[type].color,
       totalBase: 0,
       investedBase: 0,
+      incomeBase: 0,
       pnlBase: 0,
       pnlPct: 0,
       weightPct: 0,
@@ -190,6 +204,7 @@ export function groupByType(positions: ComputedPosition[], totalBase: number): G
     const g = map.get(p.asset.type)!;
     g.totalBase += p.totalBase;
     g.investedBase += p.investedBase;
+    g.incomeBase += p.incomeBase;
     g.pnlBase += p.pnlBase;
     g.count += 1;
   }
@@ -212,6 +227,7 @@ export function groupByBroker(positions: ComputedPosition[], totalBase: number):
       label: broker,
       totalBase: 0,
       investedBase: 0,
+      incomeBase: 0,
       pnlBase: 0,
       pnlPct: 0,
       weightPct: 0,
@@ -219,6 +235,7 @@ export function groupByBroker(positions: ComputedPosition[], totalBase: number):
     };
     existing.totalBase += p.totalBase;
     existing.investedBase += p.investedBase;
+    existing.incomeBase += p.incomeBase;
     existing.pnlBase += p.pnlBase;
     existing.count += 1;
     map.set(broker, existing);
@@ -242,6 +259,7 @@ export function groupByRegion(positions: ComputedPosition[], totalBase: number):
       label: region,
       totalBase: 0,
       investedBase: 0,
+      incomeBase: 0,
       pnlBase: 0,
       pnlPct: 0,
       weightPct: 0,
@@ -249,6 +267,7 @@ export function groupByRegion(positions: ComputedPosition[], totalBase: number):
     };
     existing.totalBase += p.totalBase;
     existing.investedBase += p.investedBase;
+    existing.incomeBase += p.incomeBase;
     existing.pnlBase += p.pnlBase;
     existing.count += 1;
     map.set(region, existing);
@@ -286,26 +305,30 @@ export function computeHistory(
     };
     let totalBase = 0;
     let investedBase = 0;
+    let incomeBase = 0;
 
     for (const entry of snap.assets) {
       const asset = assetMap.get(String(entry.id));
       if (!asset) continue;
       const cur = (asset.currency || base).toUpperCase();
-      const { total, invested } = computeEntryNative(entry);
+      const { total, invested, income } = computeEntryNative(entry);
       const tBase = convertToBase(total, cur, base, rates);
       const iBase = convertToBase(invested, cur, base, rates);
+      const incBase = convertToBase(income, cur, base, rates);
       totalBase += tBase;
       investedBase += iBase;
+      incomeBase += incBase;
       byType[asset.type] += tBase;
     }
 
-    const pnlBase = totalBase - investedBase;
+    const pnlBase = totalBase - investedBase + incomeBase;
     const pnlPct = investedBase > 0 ? (pnlBase / investedBase) * 100 : 0;
 
     return {
       date: snap.date,
       totalBase,
       investedBase,
+      incomeBase,
       pnlBase,
       pnlPct,
       byType,
@@ -560,6 +583,7 @@ export function cleanPortfolioForExport(data: PortfolioData): PortfolioData {
           qty: e.qty,
           buyPrice: typeof e.buyPrice === 'number' ? e.buyPrice : e.price,
           price: e.price,
+          ...(typeof e.income === 'number' && e.income > 0 ? { income: e.income } : {}),
         };
         return entry;
       }
@@ -568,6 +592,9 @@ export function cleanPortfolioForExport(data: PortfolioData): PortfolioData {
         entry.invested = e.invested;
       }
       entry.total = typeof e.total === 'number' ? e.total : 0;
+      if (typeof e.income === 'number' && e.income > 0) {
+        entry.income = e.income;
+      }
       return entry;
     }),
   }));

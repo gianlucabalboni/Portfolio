@@ -27,6 +27,8 @@ export interface SnapshotEntry {
   price?: number;
   invested?: number;
   total?: number;
+  /** Cumulative coupons/dividends/distributions received up to this snapshot (in asset currency) */
+  income?: number;
 }
 
 export interface Snapshot {
@@ -76,6 +78,8 @@ export interface ComputedPosition {
   investedNative: number;
   totalBase: number;
   investedBase: number;
+  capitalPnlBase: number;
+  incomeBase: number;
   pnlBase: number;
   pnlPct: number;
   weightPct: number;
@@ -90,6 +94,7 @@ export interface GroupSummary {
   color: string;
   totalBase: number;
   investedBase: number;
+  incomeBase: number;
   pnlBase: number;
   pnlPct: number;
   weightPct: number;
@@ -100,6 +105,7 @@ export interface HistoryPoint {
   date: string;
   totalBase: number;
   investedBase: number;
+  incomeBase: number;
   pnlBase: number;
   pnlPct: number;
   byType: Record<AssetType, number>;

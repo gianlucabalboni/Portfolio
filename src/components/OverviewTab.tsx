@@ -36,6 +36,7 @@ interface OverviewTabProps {
   currency: string;
   totalBase: number;
   investedBase: number;
+  totalIncomeBase: number;
   pnlBase: number;
   pnlPct: number;
   annualIncomeBase: number;
@@ -55,6 +56,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   currency,
   totalBase,
   investedBase,
+  totalIncomeBase,
   pnlBase,
   pnlPct,
   annualIncomeBase,
@@ -117,6 +119,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         </div>
         <div className="border-t border-slate-200 dark:border-slate-800 pt-1.5 space-y-1 tabular-nums">
+          {d.incomeBase > 0 && (
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-slate-500 dark:text-slate-400">{t.lblIncomeShort}</span>
+              <span className="font-medium text-amber-600 dark:text-amber-400">
+                +{fmt(d.incomeBase)}
+              </span>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-4">
             <span className="text-slate-500 dark:text-slate-400">{t.colPnl}</span>
             <span
@@ -235,6 +245,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             <span className="text-slate-500 dark:text-slate-400">{t.kpiInvested}</span>
             <span className="text-slate-700 dark:text-slate-300">{fmt(g.investedBase)}</span>
           </div>
+          {g.incomeBase > 0 && (
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-slate-500 dark:text-slate-400">{t.lblIncomeShort}</span>
+              <span className="font-medium text-amber-600 dark:text-amber-400">
+                +{fmt(g.incomeBase)}
+              </span>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-4 pt-1 border-t border-slate-200 dark:border-slate-800">
             <span className="text-slate-500 dark:text-slate-400">{t.colPnl}</span>
             <span
@@ -310,6 +328,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             </span>
             <span className="text-slate-500 dark:text-slate-400">{t.kpiOnInvested}</span>
           </div>
+          {totalIncomeBase > 0 && (
+            <div className="mt-1 text-[11px] text-amber-600 dark:text-amber-400 tabular-nums">
+              {t.includesIncomeNote.replace('{amount}', `+${fmt(totalIncomeBase)}`)}
+            </div>
+          )}
         </div>
 
         {/* PAC */}
